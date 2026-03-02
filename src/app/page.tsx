@@ -16,7 +16,7 @@ export default function Home() {
   };
 
   return (
-    <div className="w-full h-screen bg-neutral-background text-neutral-primary_text overflow-hidden">
+    <div className="w-full h-screen bg-neutral-background text-neutral-primary_text overflow-hidden flex flex-col">
       <Squares
         direction="diagonal"
         speed={0.5}
@@ -28,18 +28,16 @@ export default function Home() {
       <div className="relative z-10 w-full h-full flex flex-col">
         <Menu onItemSelected={handleMenuItemClick} />
 
-        <div className="flex flex-col items-center justify-start pt-20 flex-1 overflow-auto">
-          <div className="w-full flex justify-center mb-8">
-            <Header title={headerTitle} />
-          </div>
+        <div className="pt-16 px-8 flex justify-center">
+          <Header title={headerTitle} />
+        </div>
 
-          <div className="w-full flex justify-end px-8 mb-12">
-            <SocialMedia />
-          </div>
+        <div className="w-full flex justify-end px-8 mt-4">
+          <SocialMedia />
+        </div>
 
-          <div className="w-full flex justify-center flex-1 pb-8">
-            <SnowGlobe />
-          </div>
+        <div className="flex-1 flex justify-center items-center">
+          <SnowGlobe />
         </div>
       </div>
     </div>

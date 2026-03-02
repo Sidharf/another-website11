@@ -1,185 +1,141 @@
 'use client';
-import React, { useRef, useEffect, useMemo } from 'react';
-import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { OrbitControls, useGLTF } from '@react-three/drei';
-import * as THREE from 'three';
+import React, { useRef, useEffect } from 'react';
 import './SnowGlobe.css';
 
-interface ParticleProps {
-  count?: number;
-}
-
-const SnowParticles: React.FC<ParticleProps> = ({ count = 1000 }) => {
-  const meshRef = useRef<THREE.Points>(null);
-
-  const particleGeometry = useMemo(() => {
-    const geometry = new THREE.BufferGeometry();
-    const positions = new Float32Array(count * 3);
-    const velocities = new Float32Array(count * 3);
-
-    for (let i = 0; i < count * 3; i += 3) {
-      positions[i] = (Math.random() - 0.5) * 4;
-      positions[i + 1] = Math.random() * 4 - 2;
-      positions[i + 2] = (Math.random() - 0.5) * 4;
-
-      velocities[i] = (Math.random() - 0.5) * 0.02;
-      velocities[i + 1] = -Math.random() * 0.05 - 0.01;
-      velocities[i + 2] = (Math.random() - 0.5) * 0.02;
-    }
-
-    geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-    geometry.userData.velocities = velocities;
-    return geometry;
-  }, [count]);
-
-  const material = useMemo(
-    () =>
-      new THREE.PointsMaterial({
-        color: '#ffffff',
-        size: 0.05,
-        sizeAttenuation: true,
-        transparent: true,
-        opacity: 0.8
-      }),
-    []
-  );
-
-  useFrame(() => {
-    if (!meshRef.current) return;
-
-    const positions = meshRef.current.geometry.attributes.position.array as Float32Array;
-    const velocities = meshRef.current.geometry.userData.velocities as Float32Array;
-
-    for (let i = 0; i < positions.length; i += 3) {
-      positions[i] += velocities[i];
-      positions[i + 1] += velocities[i + 1];
-      positions[i + 2] += velocities[i + 2];
-
-      if (positions[i + 1] < -2) {
-        positions[i + 1] = 4;
-        positions[i] = (Math.random() - 0.5) * 4;
-        positions[i + 2] = (Math.random() - 0.5) * 4;
-      }
-    }
-
-    meshRef.current.geometry.attributes.position.needsUpdate = true;
-  });
-
-  return <points ref={meshRef} geometry={particleGeometry} material={material} />;
-};
-
-const GlobeScene: React.FC = () => {
-  const groupRef = useRef<THREE.Group>(null);
-
-  useFrame(() => {
-    if (groupRef.current) {
-      groupRef.current.rotation.y += 0.0005;
-    }
-  });
-
-  return (
-    <group ref={groupRef}>
-      <mesh>
-        <sphereGeometry args={[1.5, 64, 64]} />
-        <meshStandardMaterial
-          color="#e8f4f8"
-          transparent={true}
-          opacity={0.3}
-          roughness={0.3}
-          metalness={0.5}
-        />
-      </mesh>
-
-      <mesh position={[0, -0.8, 0]}>
-        <sphereGeometry args={[1.4, 32, 32]} />
-        <meshStandardMaterial color="#d4e8f0" transparent={true} opacity={0.2} roughness={0.8} />
-      </mesh>
-
-      <mesh position={[0, 0, 0]}>
-        <sphereGeometry args={[1.6, 128, 128]} />
-        <meshStandardMaterial
-          color="#b0e0ff"
-          transparent={true}
-          opacity={0.05}
-          wireframe={false}
-          side={THREE.BackSide}
-          roughness={0.1}
-          metalness={0.8}
-        />
-      </mesh>
-
-      <group position={[0, -0.9, 0]}>
-        <mesh position={[-0.4, 0, 0]}>
-          <capsuleGeometry args={[0.15, 0.8]} />
-          <meshStandardMaterial color="#f4b083" roughness={0.7} />
-        </mesh>
-
-        <mesh position={[0.4, 0, 0]}>
-          <capsuleGeometry args={[0.15, 0.8]} />
-          <meshStandardMaterial color="#f4b083" roughness={0.7} />
-        </mesh>
-
-        <mesh position={[-0.15, 0.5, 0]}>
-          <sphereGeometry args={[0.12, 32, 32]} />
-          <meshStandardMaterial color="#f4b083" roughness={0.7} />
-        </mesh>
-
-        <mesh position={[0.15, 0.5, 0]}>
-          <sphereGeometry args={[0.12, 32, 32]} />
-          <meshStandardMaterial color="#f4b083" roughness={0.7} />
-        </mesh>
-
-        <mesh position={[0, 0.9, 0]}>
-          <sphereGeometry args={[0.2, 32, 32]} />
-          <meshStandardMaterial color="#ffdbac" roughness={0.5} />
-        </mesh>
-      </group>
-
-      <mesh position={[0, -1.2, 0]}>
-        <cylinderGeometry args={[1.8, 2, 0.3, 32]} />
-        <meshStandardMaterial color="#d4a574" metalness={0.3} roughness={0.6} />
-      </mesh>
-
-      <SnowParticles count={500} />
-    </group>
-  );
-};
-
-const CameraController: React.FC = () => {
-  const { camera } = useThree();
+export const SnowGlobe: React.FC = () => {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const animationRef = useRef<number>();
+  const particlesRef = useRef<{ x: number; y: number; z: number; vx: number; vy: number; vz: number }[]>([]);
 
   useEffect(() => {
-    camera.position.z = 3;
-    camera.position.y = 0.5;
-  }, [camera]);
+    const canvas = canvasRef.current;
+    if (!canvas) return;
 
-  return null;
-};
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
 
-export const SnowGlobe: React.FC = () => {
+    canvas.width = canvas.offsetWidth;
+    canvas.height = canvas.offsetHeight;
+
+    const width = canvas.width;
+    const height = canvas.height;
+
+    // Initialize particles
+    const particles = [];
+    for (let i = 0; i < 200; i++) {
+      particles.push({
+        x: Math.random() * width,
+        y: Math.random() * height * 0.6,
+        z: Math.random() * 200 - 100,
+        vx: (Math.random() - 0.5) * 2,
+        vy: Math.random() * 1 + 0.5,
+        vz: (Math.random() - 0.5) * 2
+      });
+    }
+    particlesRef.current = particles;
+
+    let rotation = 0;
+    let time = 0;
+
+    const drawGlobe = () => {
+      // Clear canvas
+      ctx.fillStyle = '#f7f9fb';
+      ctx.fillRect(0, 0, width, height);
+
+      // Draw outer glow
+      const gradientOuter = ctx.createRadialGradient(width / 2, height / 2, 0, width / 2, height / 2, 150);
+      gradientOuter.addColorStop(0, 'rgba(230, 240, 250, 0.3)');
+      gradientOuter.addColorStop(1, 'rgba(230, 240, 250, 0)');
+      ctx.fillStyle = gradientOuter;
+      ctx.beginPath();
+      ctx.arc(width / 2, height / 2, 150, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Draw main globe
+      const gradient = ctx.createRadialGradient(width / 2 - 20, height / 2 - 20, 0, width / 2, height / 2, 120);
+      gradient.addColorStop(0, '#ffffff');
+      gradient.addColorStop(0.5, '#e8f4f8');
+      gradient.addColorStop(1, '#b0e0ff');
+      ctx.fillStyle = gradient;
+      ctx.beginPath();
+      ctx.arc(width / 2, height / 2, 120, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Draw inner shadow
+      const shadowGradient = ctx.createRadialGradient(width / 2, height / 2, 0, width / 2, height / 2, 120);
+      shadowGradient.addColorStop(0, 'rgba(200, 230, 255, 0)');
+      shadowGradient.addColorStop(1, 'rgba(100, 150, 200, 0.2)');
+      ctx.fillStyle = shadowGradient;
+      ctx.beginPath();
+      ctx.arc(width / 2, height / 2, 120, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Update and draw particles (snow)
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+      particles.forEach((p) => {
+        p.y += p.vy;
+        p.x += p.vx * Math.sin(time * 0.01);
+
+        if (p.y > height) {
+          p.y = -10;
+          p.x = Math.random() * width;
+        }
+
+        if (p.x < 0) p.x = width;
+        if (p.x > width) p.x = 0;
+
+        const dist = Math.sqrt(
+          Math.pow(p.x - width / 2, 2) + Math.pow(p.y - height / 2, 2)
+        );
+
+        if (dist < 130) {
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, 1.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      });
+
+      // Draw base/stand
+      ctx.fillStyle = '#d4a574';
+      ctx.beginPath();
+      ctx.ellipse(width / 2, height / 2 + 140, 100, 25, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#c99060';
+      ctx.beginPath();
+      ctx.ellipse(width / 2, height / 2 + 140, 95, 22, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Draw text
+      ctx.fillStyle = '#1f2933';
+      ctx.font = 'bold 14px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('Interactive Snow Globe', width / 2, height - 20);
+
+      rotation += 0.5;
+      time++;
+      animationRef.current = requestAnimationFrame(drawGlobe);
+    };
+
+    const handleResize = () => {
+      canvas.width = canvas.offsetWidth;
+      canvas.height = canvas.offsetHeight;
+    };
+
+    window.addEventListener('resize', handleResize);
+    animationRef.current = requestAnimationFrame(drawGlobe);
+
+    return () => {
+      window.removeEventListener('resize', handleResize);
+      if (animationRef.current) {
+        cancelAnimationFrame(animationRef.current);
+      }
+    };
+  }, []);
+
   return (
     <div className="snowglobe-container">
-      <Canvas
-        className="snowglobe-canvas"
-        gl={{ antialias: true, alpha: true }}
-        camera={{ position: [0, 0.5, 3], fov: 50 }}
-      >
-        <ambientLight intensity={0.7} color="#ffffff" />
-        <directionalLight position={[5, 5, 5]} intensity={0.8} color="#ffffff" />
-        <pointLight position={[-5, 3, 5]} intensity={0.5} color="#4cd3a1" />
-        <pointLight position={[5, 3, -5]} intensity={0.5} color="#ff8a65" />
-
-        <CameraController />
-        <GlobeScene />
-
-        <OrbitControls
-          enableZoom={true}
-          enablePan={true}
-          enableRotate={true}
-          autoRotate={true}
-          autoRotateSpeed={2}
-        />
-      </Canvas>
+      <canvas ref={canvasRef} className="snowglobe-canvas" />
     </div>
   );
 };
